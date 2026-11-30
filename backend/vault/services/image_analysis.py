@@ -25,7 +25,11 @@ from vault.core.imaging import (
 from vault.core.imaging import (
     analyze_image as core_analyze_image,
 )
-from vault.services.interfaces import ImageAnalysisReport, RegionRecommendation
+from vault.services.interfaces import (
+    ImageAnalysisReport,
+    ImageAnalyzerPort,
+    RegionRecommendation,
+)
 
 _DEFAULT_REGION_SIZE = 64
 _DEFAULT_MIN_SUITABILITY_SCORE = 25.0
@@ -260,3 +264,29 @@ def check_manual_regions(
         safety_factor=safety_factor,
         min_region_dim=min_region_dim,
     )
+
+
+class DefaultImageAnalyzerAdapter:
+    """Adapter implementing ``ImageAnalyzerPort`` using service-level image analysis functions."""
+
+    def analyze_image(self, image_bytes: bytes) -> ImageAnalysisReport:
+        """Analyze image characteristics and estimate total capacity."""
+        return analyze_image(image_bytes)
+
+    def recommend_regions(
+        self,
+        image_bytes: bytes,
+        payload_size_bytes: int | None = None,
+        max_regions: int = 3,
+    ) -> list[RegionRecommendation]:
+        """Recommend ranked rectangular regions suitable for LSB embedding."""
+        return recommend_regions(
+            image_bytes,
+            payload_size_bytes=payload_size_bytes,
+            max_regions=max_regions,
+        )
+
+
+def get_image_analyzer() -> ImageAnalyzerPort:
+    """FastAPI dependency provider for the image analyzer port."""
+    return DefaultImageAnalyzerAdapter()
