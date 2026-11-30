@@ -150,22 +150,58 @@ def test_embed_and_extract_manual_region_workflow(client: TestClient) -> None:
     assert body["region"] == {"x": 10, "y": 10, "width": 80, "height": 80}
 
 
-def test_analysis_endpoints_return_501_when_unintegrated(client: TestClient) -> None:
-    cover_png = _generate_png(64, 64)
+def _generate_flat_png(width: int = 64, height: int = 64) -> bytes:
+    arr = np.full((height, width, 3), 120, dtype=np.uint8)
+    buf = BytesIO()
+    Image.fromarray(arr, mode="RGB").save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_analysis_endpoints_with_default_integrated_analyzer(client: TestClient) -> None:
+    cover_png = _generate_png(128, 128)
 
     analyze_resp = client.post(
         "/api/v1/image/analyze",
         files={"file": ("cover.png", cover_png, "image/png")},
     )
-    assert analyze_resp.status_code == 501
-    assert analyze_resp.json()["code"] == "image_analysis_unavailable"
+    assert analyze_resp.status_code == 200
+    analyze_data = analyze_resp.json()
+    assert analyze_data["width"] == 128
+    assert analyze_data["height"] == 128
+    assert analyze_data["format"] == "PNG"
+    assert analyze_data["total_capacity_bytes"] == (128 * 128 * 3) // 8
+    assert 0.0 <= analyze_data["texture_score"] <= 1.0
+    assert 0.0 <= analyze_data["edge_density"] <= 1.0
+    assert isinstance(analyze_data["metadata"], dict)
+    assert analyze_data["metadata"]["normalized_mode"] == "RGB"
 
     recommend_resp = client.post(
         "/api/v1/regions/recommend",
         files={"file": ("cover.png", cover_png, "image/png")},
     )
-    assert recommend_resp.status_code == 501
-    assert recommend_resp.json()["code"] == "image_analysis_unavailable"
+    assert recommend_resp.status_code == 200
+    rec_data = recommend_resp.json()
+    recommendations = rec_data["recommendations"]
+    assert 1 <= len(recommendations) <= 3
+    for rec in recommendations:
+        assert rec["x"] >= 0
+        assert rec["y"] >= 0
+        assert rec["width"] > 0
+        assert rec["height"] > 0
+        assert rec["x"] + rec["width"] <= 128
+        assert rec["y"] + rec["height"] <= 128
+        assert 0.0 <= rec["score"] <= 1.0
+        assert rec["capacity_bytes"] >= 0
+        assert isinstance(rec["reason"], str)
+
+    # No suitable regions found on a flat uniform image -> HTTP 200 with empty list.
+    flat_png = _generate_flat_png(64, 64)
+    empty_rec_resp = client.post(
+        "/api/v1/regions/recommend",
+        files={"file": ("flat.png", flat_png, "image/png")},
+    )
+    assert empty_rec_resp.status_code == 200
+    assert empty_rec_resp.json() == {"recommendations": []}
 
 
 def test_analysis_and_recommended_embed_with_injected_analyzer(client: TestClient) -> None:

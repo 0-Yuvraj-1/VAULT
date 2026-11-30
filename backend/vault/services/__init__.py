@@ -1,6 +1,17 @@
+
 """Application service layer for VAULT."""
 
-from vault.services.image_analysis import DefaultImageAnalyzerAdapter, get_image_analyzer
+from vault.services.image_analysis import (
+    DefaultImageAnalyzerAdapter,
+    analyze_image,
+    check_manual_region,
+    check_manual_regions,
+    get_carrier_metadata,
+    get_image_analyzer,
+    inspect_carrier_image,
+    recommend_regions,
+    recommend_regions_for_payload,
+)
 from vault.services.interfaces import (
     ImageAnalysisReport,
     ImageAnalyzerPort,
@@ -22,9 +33,16 @@ __all__ = [
     "ImageAnalysisReport",
     "ImageAnalyzerPort",
     "RegionRecommendation",
+    "analyze_image",
+    "check_manual_region",
+    "check_manual_regions",
     "decrypt_message",
     "embed_message",
     "encrypt_message",
     "extract_message",
+    "get_carrier_metadata",
     "get_image_analyzer",
+    "inspect_carrier_image",
+    "recommend_regions",
+    "recommend_regions_for_payload",
 ]
